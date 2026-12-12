@@ -84,7 +84,7 @@ export async function resolveIdentity({ headers, url }, lookups = {}) {
     if (key) {
       const owner = await apiKey(key);
       // A key that is presented but unknown never falls back to the cookie.
-      return owner ? { type: "apikey", ...owner } : { type: "anonymous" };
+      return owner ? { type: "apikey", ...owner, keyHint: `…${key.slice(-4)}` } : { type: "anonymous", rejectedKey: `…${key.slice(-4)}` };
     }
     return (await fromSession()) || { type: "anonymous" };
   }

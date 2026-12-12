@@ -60,6 +60,8 @@ export async function onRequestFinished(store, statusCode, durationMs) {
   if (!shouldAudit(method, pathname)) return;
   const auth = store.auth || { type: "anonymous" };
   const details = { via: auth.type };
+  if (auth.keyHint) details.key = auth.keyHint;
+  if (auth.rejectedKey) details.rejectedKey = auth.rejectedKey;
   if (store.auditDetails) Object.assign(details, store.auditDetails);
   await logAudit({
     action: isLlmPath(pathname) ? "llm.request" : (method === "GET" ? "page.view" : "http.request"),

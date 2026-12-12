@@ -124,6 +124,8 @@ export async function getAdapterForTenant(tenantId) {
   if (!entry) {
     entry = { instance: null, initPromise: null };
     tenantAdapters.set(tenantId, entry);
+    // Each adapter registers its own shutdown listeners.
+    process.setMaxListeners(Math.max(process.getMaxListeners(), 20 + tenantAdapters.size * 4));
     ensureTenantDir(tenantId);
     entry.initPromise = initAdapter(tenantDbFile(tenantId), { allowLegacyImport: false })
       .then((a) => { entry.instance = a; return a; })

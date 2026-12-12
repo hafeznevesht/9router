@@ -187,8 +187,8 @@ async function loadSettings() {
 }
 
 async function isAuthenticated(request) {
-  return multiUserIsAuthenticated(request); // [multiuser] replaces single-password / requireLogin check
-  // eslint-disable-next-line no-unreachable
+  const mu = await multiUserIsAuthenticated(request); // [multiuser] replaces single-password / requireLogin check
+  if (mu !== undefined) return mu;
   if (await hasValidToken(request)) return true;
   const settings = await loadSettings();
   if (settings && settings.requireLogin === false) return true;

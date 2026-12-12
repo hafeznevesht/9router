@@ -358,9 +358,12 @@ export function hasAnyAutoPingEnabled(settings) {
 
 export function configureQuotaAutoPing(settings) {
   if (hasAnyAutoPingEnabled(settings)) startQuotaAutoPing();
-  // [multiuser] only stop when no user at all still has auto-ping enabled
-  else import("@/multiuser/context.js")
-    .then(({ someTenant }) => someTenant(async () => hasAnyAutoPingEnabled(await getSettings())))
-    .then((any) => { if (!any) stopQuotaAutoPing(); })
-    .catch(() => {});
+  else {
+    stopQuotaAutoPing();
+    // [multiuser] …but keep it running while any other user still has auto-ping on
+    import("@/multiuser/context.js")
+      .then(({ someTenant }) => someTenant(async () => hasAnyAutoPingEnabled(await getSettings())))
+      .then((any) => { if (any) startQuotaAutoPing(); })
+      .catch(() => {});
+  }
 }

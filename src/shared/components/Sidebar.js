@@ -12,6 +12,8 @@ import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import useSettingsStore from "@/store/settingsStore";
 import Button from "./Button";
 import { ConfirmModal } from "./Modal";
+import MultiUserNav from "@/multiuser/ui/MultiUserNav"; // [multiuser]
+import { useMultiUserNavFilter } from "@/multiuser/ui/useMultiUser"; // [multiuser]
 
 // const VISIBLE_MEDIA_KINDS = ["embedding", "image", "imageToText", "tts", "stt", "webSearch", "webFetch", "video", "music"];
 const VISIBLE_MEDIA_KINDS = ["embedding", "image", "video", "tts", "stt", "systemone"];
@@ -42,6 +44,7 @@ const systemItems = [
 
 export default function Sidebar({ onClose }) {
   const pathname = usePathname();
+  const muVisible = useMultiUserNavFilter(); // [multiuser] hide admin-only pages from users
   const [mediaOpen, setMediaOpen] = useState(false);
   const [isDisconnected, setIsDisconnected] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
@@ -160,7 +163,8 @@ export default function Sidebar({ onClose }) {
 
         {/* Navigation */}
         <nav aria-label="Main navigation" className="flex-1 px-3 py-1 space-y-0.5 overflow-y-auto custom-scrollbar">
-          {navItems.map((item) => (
+          <MultiUserNav onClose={onClose} />
+          {navItems.filter(muVisible).map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -246,7 +250,7 @@ export default function Sidebar({ onClose }) {
               </div>
             )}
 
-            {systemItems.map((item) => (
+            {systemItems.filter(muVisible).map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -273,7 +277,7 @@ export default function Sidebar({ onClose }) {
             ))}
 
             {/* Debug items (inside System section, before Settings) */}
-            {debugItems.map((item) => {
+            {debugItems.filter(muVisible).map((item) => {
               const show = item.href !== "/dashboard/translator" || enableTranslator;
               return show ? (
                 <Link

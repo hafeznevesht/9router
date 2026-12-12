@@ -7,5 +7,6 @@ export async function GET() {
   const identity = await getRequestIdentity();
   if (identity?.type === "session") return NextResponse.json({ stage: "done", username: identity.username }, { headers: NO_STORE });
   const pending = await readPending(["enroll", "totp", "password"]);
-  return NextResponse.json({ stage: pending?.stage || "password", username: pending?.user?.username || null }, { headers: NO_STORE });
+  const stage = !pending ? "password" : pending.stage === "password" ? "password-change" : pending.stage;
+  return NextResponse.json({ stage, username: pending?.user?.username || null }, { headers: NO_STORE });
 }

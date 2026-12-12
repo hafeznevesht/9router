@@ -7,8 +7,8 @@
     "node": ">=20.18.1"
   },
   "scripts": {
-    "dev": "next dev --port 20127",
-    "dev:webpack": "next dev --webpack --port 20127",
+    "dev": "node scripts/multiuser/next-with-scope.cjs dev --port 20127",
+    "dev:webpack": "node scripts/multiuser/next-with-scope.cjs dev --webpack --port 20127",
     "build": "next build --webpack",
     "postbuild": "node scripts/copy-standalone-assets.mjs",
     "postbuild:bun": "node scripts/copy-standalone-assets.mjs",

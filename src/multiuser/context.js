@@ -100,15 +100,18 @@ export function bindToCurrentTenant(fn) {
 }
 
 // ─── Per-tenant in-memory state ─────────────────────────────────────────
-const STATE_KEY = Symbol.for("9router.multiuser.tenantState");
-const buckets = (globalThis[STATE_KEY] ||= new Map()); // tenantKey → Map(name → value)
+// Each tenantScoped() owner keeps its own tenant → value map, so state lives
+// exactly as long as the module that created it (like the upstream singleton).
+const registries = new Set(); // every per-owner Map, for clearTenantState()
 
-export function tenantState(name, init) {
-  const key = currentTenantKeySync();
-  let bucket = buckets.get(key);
-  if (!bucket) { bucket = new Map(); buckets.set(key, bucket); }
-  if (!bucket.has(name)) bucket.set(name, init());
-  return bucket.get(name);
+function scopedStore(init) {
+  const perTenant = new Map();
+  registries.add(perTenant);
+  return () => {
+    const key = currentTenantKeySync();
+    if (!perTenant.has(key)) perTenant.set(key, init());
+    return perTenant.get(key);
+  };
 }
 
 /**
@@ -119,10 +122,10 @@ export function tenantState(name, init) {
  *   const recentRing = tenantScoped("usage.recentRing", () => ({ items: [] }));
  *
  * Works for plain objects, Maps, Sets and EventEmitters (methods are bound to
- * the real per-tenant instance).
+ * the real per-tenant instance). `name` is for debugging only.
  */
 export function tenantScoped(name, init) {
-  const target = () => tenantState(name, init);
+  const target = scopedStore(init);
   return new Proxy(Object.create(null), {
     get(_t, prop) {
       const obj = target();
@@ -143,7 +146,7 @@ export function tenantScoped(name, init) {
 
 /** Drop all in-memory state of a tenant (user deleted). */
 export function clearTenantState(tenantId) {
-  buckets.delete(tenantId);
+  for (const m of registries) m.delete(tenantId);
 }
 
 /**

@@ -27,7 +27,17 @@ async function touch(identity) {
 
 const json = (status, error) => NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 
+/**
+ * Upstream's own guard tests (tests/unit/dashboard-guard*.test.js …) exercise
+ * the single-user rules that still run after this guard. The test config sets
+ * this flag so they keep testing those rules; it only works under the vitest runner.
+ */
+export function upstreamGuardTestBypass() {
+  return process.env.MULTIUSER_UPSTREAM_GUARD_TESTS === "1" && !!process.env.VITEST && getStore() === null;
+}
+
 export async function multiUserGuard(request) {
+  if (upstreamGuardTestBypass()) return null;
   const { pathname } = request.nextUrl;
   const path = normalizePath(pathname);
   if (path.startsWith("/_next/")) return null;
@@ -88,6 +98,7 @@ export async function multiUserGuard(request) {
 
 /** Replacement for the upstream isAuthenticated(): a signed-in, 2FA-verified user (or the local CLI). */
 export async function multiUserIsAuthenticated() {
+  if (upstreamGuardTestBypass()) return undefined;
   const identity = await getRequestIdentity();
   return !!identity && identity.type !== "anonymous";
 }

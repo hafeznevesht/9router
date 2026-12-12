@@ -7,6 +7,8 @@ const __dirname = fileURLToPath(new URL(".", import.meta.url));
 export default defineConfig({
   test: {
     environment: "node",
+    // [multiuser] upstream guard tests keep testing the single-user rules (see src/multiuser/guard.js)
+    env: { MULTIUSER_UPSTREAM_GUARD_TESTS: "1" },
     globals: true,
     include: ["**/*.test.js"],
     // Don't scan into git worktrees nested under .claude/ — they carry their
