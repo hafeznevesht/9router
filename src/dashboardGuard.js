@@ -3,6 +3,7 @@ import { getSettings, validateApiKey } from "@/lib/localDb";
 import { getConsistentMachineId } from "@/shared/utils/machineId";
 import { verifyDashboardAuthToken } from "@/lib/auth/dashboardSession";
 import { hasTrustedPeerHeaders } from "@/lib/auth/trustedPeer";
+import { multiUserGuard, multiUserIsAuthenticated } from "@/multiuser/guard"; // [multiuser]
 
 const CLI_TOKEN_HEADER = "x-9r-cli-token";
 const CLI_TOKEN_SALT = "9r-cli-auth";
@@ -186,6 +187,8 @@ async function loadSettings() {
 }
 
 async function isAuthenticated(request) {
+  return multiUserIsAuthenticated(request); // [multiuser] replaces single-password / requireLogin check
+  // eslint-disable-next-line no-unreachable
   if (await hasValidToken(request)) return true;
   const settings = await loadSettings();
   if (settings && settings.requireLogin === false) return true;
@@ -210,6 +213,10 @@ export const __test__ = {
 
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
+
+  // [multiuser] login + 2FA, roles, tenant-bound API keys — see src/multiuser/guard.js
+  const multiUserResponse = await multiUserGuard(request);
+  if (multiUserResponse) return multiUserResponse;
 
   // Local-only gate for spawn-capable / host-secret routes.
   if (LOCAL_ONLY_PATHS.some((p) => pathname.startsWith(p))) {

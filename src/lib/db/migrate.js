@@ -213,7 +213,7 @@ function importLegacyDetails(adapter, data) {
 }
 
 // ─── Main entry ──────────────────────────────────────────────────────────
-export async function runMigrationOnce(adapter) {
+export async function runMigrationOnce(adapter, opts = {}) {
   if (_migratedAdapters.has(adapter)) return;
   _migratedAdapters.add(adapter);
 
@@ -260,7 +260,7 @@ export async function runMigrationOnce(adapter) {
   const legacyDetails = readJsonSafe(LEGACY_FILES.details);
   const hasLegacy = !!(legacyMain || legacyUsage || legacyDisabled || legacyDetails);
 
-  if (fresh && hasLegacy && !alreadyImported) {
+  if (fresh && hasLegacy && !alreadyImported && opts.allowLegacyImport !== false) { // [multiuser] opts
     const t0 = Date.now();
     const backupDir = makeBackupDir("migrate-from-json");
     for (const f of Object.values(LEGACY_FILES)) backupFile(f, backupDir);

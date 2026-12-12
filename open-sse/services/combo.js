@@ -15,6 +15,7 @@ import {
   clearStickyComboSession,
   orderModelsByChoice,
 } from "./systemoneRouter.js";
+import { tenantScoped } from "@/multiuser/context.js"; // [multiuser]
 
 // Peek a 2xx combo response for real content. Returns null for non-SSE responses (leave
 // them untouched). For SSE, returns { outcome: "content"|"empty", finishReason, response }
@@ -109,7 +110,7 @@ export function reorderByCapabilities(models, required) {
  * Track rotation state per combo (for round-robin strategy)
  * @type {Map<string, { index: number, consecutiveUseCount: number }>}
  */
-const comboRotationState = new Map();
+const comboRotationState = tenantScoped("combo.rotation", () => new Map()); // [multiuser] per tenant
 
 // Trailing run of items after the last assistant/model turn = the current user
 // turn. It may span several messages (e.g. text + image split across blocks),

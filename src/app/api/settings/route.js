@@ -42,6 +42,12 @@ export async function PATCH(request) {
     // Strip protected secrets before any internal handling sets them
     for (const key of PROTECTED_SETTING_KEYS) delete body[key];
 
+    // [multiuser] the password belongs to the signed-in user, not to the settings row
+    if (body.newPassword) {
+      const r = await (await import("@/multiuser/legacyHooks.js")).changePasswordFromSettings(body);
+      return NextResponse.json(r.body, { status: r.status, headers: SETTINGS_RESPONSE_HEADERS });
+    }
+
     // If updating password, hash it
     if (body.newPassword) {
       const settings = await getSettings();

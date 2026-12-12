@@ -5,10 +5,12 @@ import { makeKv } from "../helpers/kvStore.js";
 const pricingKv = makeKv("pricing");
 const CACHE_TTL_MS = 5000;
 
-let cache = { value: null, expiresAt: 0 };
+// [multiuser] per-tenant cache (was: let cache)
+import { tenantScoped } from "@/multiuser/context.js";
+const P = tenantScoped("pricing.cache", () => ({ cache: { value: null, expiresAt: 0 } }));
 
 function invalidate() {
-  cache = { value: null, expiresAt: 0 };
+  P.cache = { value: null, expiresAt: 0 };
 }
 
 async function getUserPricing() {
@@ -17,7 +19,7 @@ async function getUserPricing() {
 
 export async function getPricing() {
   const now = Date.now();
-  if (cache.value && cache.expiresAt > now) return cache.value;
+  if (P.cache.value && P.cache.expiresAt > now) return P.cache.value;
 
   const userPricing = await getUserPricing();
   const { PROVIDER_PRICING } = await import("open-sse/providers/pricing.js");
@@ -44,7 +46,7 @@ export async function getPricing() {
     }
   }
 
-  cache = { value: merged, expiresAt: now + CACHE_TTL_MS };
+  P.cache = { value: merged, expiresAt: now + CACHE_TTL_MS };
   return merged;
 }
 

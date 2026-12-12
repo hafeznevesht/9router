@@ -7,26 +7,27 @@ const DEFAULT_FLUSH_INTERVAL_MS = 5000;
 const DEFAULT_MAX_JSON_SIZE = 5 * 1024;
 const CONFIG_CACHE_TTL_MS = 5000;
 
-let cachedConfig = null;
-let cachedConfigTs = 0;
+// [multiuser] per-tenant buffers/caches (was: module-level lets)
+import { tenantScoped } from "@/multiuser/context.js";
+const T = tenantScoped("requestDetails.state", () => ({ cachedConfig: null, cachedConfigTs: 0, writeBuffer: [], flushTimer: null, isFlushing: false }));
 
 async function getObservabilityConfig() {
-  if (cachedConfig && (Date.now() - cachedConfigTs) < CONFIG_CACHE_TTL_MS) return cachedConfig;
+  if (T.cachedConfig && (Date.now() - T.cachedConfigTs) < CONFIG_CACHE_TTL_MS) return T.cachedConfig;
   try {
     const { getSettings } = await import("./settingsRepo.js");
     const settings = await getSettings();
     const envRequestLogs = process.env.ENABLE_REQUEST_LOGS;
     if (envRequestLogs !== undefined) {
       const enabled = envRequestLogs.toLowerCase() === "true";
-      cachedConfig = {
+      T.cachedConfig = {
         enabled,
         maxRecords: settings.observabilityMaxRecords || parseInt(process.env.OBSERVABILITY_MAX_RECORDS || String(DEFAULT_MAX_RECORDS), 10),
         batchSize: settings.observabilityBatchSize || parseInt(process.env.OBSERVABILITY_BATCH_SIZE || String(DEFAULT_BATCH_SIZE), 10),
         flushIntervalMs: settings.observabilityFlushIntervalMs || parseInt(process.env.OBSERVABILITY_FLUSH_INTERVAL_MS || String(DEFAULT_FLUSH_INTERVAL_MS), 10),
         maxJsonSize: (settings.observabilityMaxJsonSize || parseInt(process.env.OBSERVABILITY_MAX_JSON_SIZE || "5", 10)) * 1024,
       };
-      cachedConfigTs = Date.now();
-      return cachedConfig;
+      T.cachedConfigTs = Date.now();
+      return T.cachedConfig;
     }
     const envFallback = process.env.OBSERVABILITY_ENABLED !== "false";
     const uiFlag = typeof settings.enableObservability === "boolean";
@@ -34,7 +35,7 @@ async function getObservabilityConfig() {
       ? settings.enableObservability
       : envFallback;
 
-    cachedConfig = {
+    T.cachedConfig = {
       enabled,
       maxRecords: settings.observabilityMaxRecords || parseInt(process.env.OBSERVABILITY_MAX_RECORDS || String(DEFAULT_MAX_RECORDS), 10),
       batchSize: settings.observabilityBatchSize || parseInt(process.env.OBSERVABILITY_BATCH_SIZE || String(DEFAULT_BATCH_SIZE), 10),
@@ -42,7 +43,7 @@ async function getObservabilityConfig() {
       maxJsonSize: (settings.observabilityMaxJsonSize || parseInt(process.env.OBSERVABILITY_MAX_JSON_SIZE || "5", 10)) * 1024,
     };
   } catch {
-    cachedConfig = {
+    T.cachedConfig = {
       enabled: false,
       maxRecords: DEFAULT_MAX_RECORDS,
       batchSize: DEFAULT_BATCH_SIZE,
@@ -50,13 +51,10 @@ async function getObservabilityConfig() {
       maxJsonSize: DEFAULT_MAX_JSON_SIZE,
     };
   }
-  cachedConfigTs = Date.now();
-  return cachedConfig;
+  T.cachedConfigTs = Date.now();
+  return T.cachedConfig;
 }
 
-let writeBuffer = [];
-let flushTimer = null;
-let isFlushing = false;
 
 function sanitizeHeaders(headers) {
   if (!headers || typeof headers !== "object") return {};
@@ -86,13 +84,13 @@ function truncateField(obj, maxSize) {
 }
 
 async function flushToDatabase() {
-  if (isFlushing) return;
-  if (writeBuffer.length === 0) return;
-  isFlushing = true;
+  if (T.isFlushing) return;
+  if (T.writeBuffer.length === 0) return;
+  T.isFlushing = true;
   try {
     // Drain entire buffer (loop in case more pushed during await)
-    while (writeBuffer.length > 0) {
-      const items = writeBuffer.splice(0, writeBuffer.length);
+    while (T.writeBuffer.length > 0) {
+      const items = T.writeBuffer.splice(0, T.writeBuffer.length);
       const db = await getAdapter();
       const config = await getObservabilityConfig();
 
@@ -136,7 +134,7 @@ async function flushToDatabase() {
   } catch (e) {
     console.error("[requestDetailsRepo] Batch write failed:", e);
   } finally {
-    isFlushing = false;
+    T.isFlushing = false;
   }
 }
 
@@ -144,16 +142,16 @@ export async function saveRequestDetail(detail) {
   const config = await getObservabilityConfig();
   if (!config.enabled) {return;}
 
-  writeBuffer.push(detail);
+  T.writeBuffer.push(detail);
 
   // Trigger immediate flush if batch threshold reached.
   // flushToDatabase() drains entire buffer in a loop, so all pushes during await are persisted.
-  if (writeBuffer.length >= config.batchSize) {
-    if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+  if (T.writeBuffer.length >= config.batchSize) {
+    if (T.flushTimer) { clearTimeout(T.flushTimer); T.flushTimer = null; }
     flushToDatabase().catch((e) => console.error("[requestDetailsRepo] flush err:", e));
-  } else if (!flushTimer) {
-    flushTimer = setTimeout(() => {
-      flushTimer = null;
+  } else if (!T.flushTimer) {
+    T.flushTimer = setTimeout(() => {
+      T.flushTimer = null;
       flushToDatabase().catch(() => {});
     }, config.flushIntervalMs);
   }
@@ -205,8 +203,8 @@ export async function getRequestDetailById(id) {
 }
 
 const _shutdownHandler = async () => {
-  if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-  if (writeBuffer.length > 0) await flushToDatabase();
+  if (T.flushTimer) { clearTimeout(T.flushTimer); T.flushTimer = null; }
+  if (T.writeBuffer.length > 0) await flushToDatabase();
 };
 
 function ensureShutdownHandler() {

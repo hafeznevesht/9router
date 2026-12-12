@@ -28,14 +28,19 @@ if (!global._recentRing) global._recentRing = { items: [], initialized: false };
 if (!global._connectionMapCache) global._connectionMapCache = { map: {}, ts: 0 };
 if (!global._statsEmitTimers) global._statsEmitTimers = { pending: null, update: null };
 
-const pendingRequests = global._pendingRequests;
-const lastErrorProvider = global._lastErrorProvider;
-const pendingTimers = global._pendingTimers;
-const recentRing = global._recentRing;
-const connCache = global._connectionMapCache;
-const statsEmitTimers = global._statsEmitTimers;
+// [multiuser] each tenant gets its own copy of the in-memory state above
+// (primary tenant keeps the original globals).
+import { tenantScoped, currentTenantKeySync, PRIMARY_TENANT } from "@/multiuser/context.js";
+const perTenant = (name, globalValue, init) =>
+  tenantScoped(`usage.${name}`, () => (currentTenantKeySync() === PRIMARY_TENANT ? globalValue : init()));
+const pendingRequests = perTenant("pendingRequests", global._pendingRequests, () => ({ byModel: {}, byAccount: {} }));
+const lastErrorProvider = perTenant("lastErrorProvider", global._lastErrorProvider, () => ({ provider: "", ts: 0 }));
+const pendingTimers = perTenant("pendingTimers", global._pendingTimers, () => ({}));
+const recentRing = perTenant("recentRing", global._recentRing, () => ({ items: [], initialized: false }));
+const connCache = perTenant("connCache", global._connectionMapCache, () => ({ map: {}, ts: 0 }));
+const statsEmitTimers = perTenant("statsEmitTimers", global._statsEmitTimers, () => ({ pending: null, update: null }));
 
-export const statsEmitter = global._statsEmitter;
+export const statsEmitter = perTenant("statsEmitter", global._statsEmitter, () => { const e = new EventEmitter(); e.setMaxListeners(50); return e; });
 
 function scheduleStatsEvent(event, delayMs = 150) {
   const key = event === "update" ? "update" : "pending";

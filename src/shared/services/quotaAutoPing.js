@@ -333,8 +333,10 @@ export async function runQuotaAutoPingTick(deps = createDefaultDeps(), state = g
 export function startQuotaAutoPing() {
   if (g.interval) return;
   console.log("[AutoPing] scheduler started");
-  runQuotaAutoPingTick().catch(() => {});
-  g.interval = setInterval(() => { runQuotaAutoPingTick().catch(() => {}); }, C.tickIntervalMs);
+  // [multiuser] each tenant has its own settings and connections
+  const tickAll = () => import("@/multiuser/context.js").then(({ forEachTenant }) => forEachTenant(() => runQuotaAutoPingTick())).catch(() => {});
+  tickAll();
+  g.interval = setInterval(tickAll, C.tickIntervalMs);
   if (g.interval.unref) g.interval.unref();
 }
 
@@ -356,5 +358,9 @@ export function hasAnyAutoPingEnabled(settings) {
 
 export function configureQuotaAutoPing(settings) {
   if (hasAnyAutoPingEnabled(settings)) startQuotaAutoPing();
-  else stopQuotaAutoPing();
+  // [multiuser] only stop when no user at all still has auto-ping enabled
+  else import("@/multiuser/context.js")
+    .then(({ someTenant }) => someTenant(async () => hasAnyAutoPingEnabled(await getSettings())))
+    .then((any) => { if (!any) stopQuotaAutoPing(); })
+    .catch(() => {});
 }

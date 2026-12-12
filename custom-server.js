@@ -6,6 +6,19 @@ const { pathToFileURL } = require("url");
 
 const origCreate = http.createServer.bind(http);
 
+// [multiuser] Every request runs in its own AsyncLocalStorage scope; the Next
+// side (src/multiuser/context.js) resolves the user/tenant from it lazily.
+const { AsyncLocalStorage } = require("async_hooks");
+const MU_ALS = (globalThis[Symbol.for("9router.multiuser.als")] ||= new AsyncLocalStorage());
+function runInRequestScope(req, res, fn) {
+  const store = { kind: "request", headers: req.headers, url: req.url, method: req.method, startedAt: Date.now(), resolved: false };
+  res.once("finish", () => {
+    const hook = globalThis[Symbol.for("9router.multiuser.onRequestFinished")];
+    if (typeof hook === "function") Promise.resolve(hook(store, res.statusCode, Date.now() - store.startedAt)).catch(() => {});
+  });
+  return MU_ALS.run(store, fn);
+}
+
 // Per-process secret proving x-9r-real-ip was stamped below rather than sent by the client.
 // A bare `next start` / `next dev` never loads this file, so it cannot produce a matching
 // header even though the env var is inherited by child processes. Named like x-9r-cli-token
@@ -70,7 +83,7 @@ http.createServer = (...args) => {
     req.headers["x-9r-real-ip"] = ip;
     req.headers["x-9r-peer-token"] = PEER_TOKEN;
     if (viaProxy) req.headers["x-9r-via-proxy"] = "1";
-    return handler(req, res);
+    return runInRequestScope(req, res, () => handler(req, res)); // [multiuser]
   };
   const server = origCreate(...rest, wrapped);
   server.once("listening", () => {

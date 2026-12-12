@@ -75,6 +75,8 @@ export function clearDashboardAuthCookie(cookieStore) {
 
 // Verify the current dashboard password (re-auth for sensitive actions).
 export async function verifyDashboardPassword(password) {
+  return (await import("@/multiuser/legacyHooks.js")).verifyCurrentUserPassword(password); // [multiuser]
+  // eslint-disable-next-line no-unreachable
   if (typeof password !== "string" || !password) return false;
   const settings = await getSettings();
   const storedHash = settings?.password;

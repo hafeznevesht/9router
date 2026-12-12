@@ -35,7 +35,13 @@ export async function resolveModelAlias(alias) {
 /**
  * Get full model info (parse or resolve)
  */
+// [multiuser] host-bound providers are reserved for the host owner
 export async function getModelInfo(modelStr) {
+  const { filterModelInfo } = await import("@/multiuser/hostResources.js");
+  return filterModelInfo(await getModelInfoUpstream(modelStr));
+}
+
+async function getModelInfoUpstream(modelStr) {
   const parsed = parseModel(modelStr);
 
   if (!parsed.isAlias) {

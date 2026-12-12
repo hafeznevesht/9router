@@ -15,12 +15,13 @@ import { isModelLockActive, buildClearModelLocksUpdate } from "open-sse/services
 import { getClaudeUsage } from "open-sse/services/usage/claude.js";
 import { refreshAndUpdateCredentials } from "@/app/api/usage/[connectionId]/route.js";
 import * as log from "../utils/logger.js";
+import { tenantScoped } from "@/multiuser/context.js"; // [multiuser]
 
 // A genuinely limited account keeps failing requests, so cap the probes at one
 // usage read per connection every 5 min instead of adding one GET per request.
 // Matches the usage cache TTL so a probe never reads fresher data than the UI.
 const PROBE_TTL_MS = 300_000;
-const probeTimes = new Map();
+const probeTimes = tenantScoped("claude.probeTimes", () => new Map()); // [multiuser]
 
 function buildProxyOptions(config) {
   return {

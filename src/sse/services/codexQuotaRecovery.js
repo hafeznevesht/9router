@@ -15,11 +15,12 @@ import { isModelLockActive, buildClearModelLocksUpdate } from "open-sse/services
 import { getCodexUsage } from "open-sse/services/usage.js";
 import { refreshAndUpdateCredentials } from "@/app/api/usage/[connectionId]/route.js";
 import * as log from "../utils/logger.js";
+import { tenantScoped } from "@/multiuser/context.js"; // [multiuser]
 
 // A genuinely limited account keeps failing requests, so cap the probes at one
 // usage read per connection every 3 min instead of adding one GET per request.
 const PROBE_TTL_MS = 180_000;
-const probeTimes = new Map();
+const probeTimes = tenantScoped("codex.probeTimes", () => new Map()); // [multiuser]
 
 function buildProxyOptions(config) {
   return {

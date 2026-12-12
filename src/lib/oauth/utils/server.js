@@ -1,6 +1,14 @@
 import http from "http";
 import { URL } from "url";
 import { CODEX_CONFIG, TRAE_CONFIG, WINDSURF_CONFIG, ZED_HOSTED_CONFIG } from "../constants/oauth.js";
+import { currentTenantKeySync, runAsTenant, isValidTenantId } from "@/multiuser/context.js"; // [multiuser]
+// [multiuser] save the connection into the tenant of the user who STARTED the login.
+async function tenantBoundCreate(session) {
+  const { createProviderConnection } = await import("@/models");
+  const tenantId = session?.tenantId;
+  if (!isValidTenantId(tenantId)) throw new Error("OAuth session has no owner");
+  return (data) => runAsTenant(tenantId, () => createProviderConnection(data));
+}
 
 // Loopback origin guard for local callback proxies.
 // Legit OAuth redirects are top-level navigations (no `Origin` header); a cross-site
@@ -144,7 +152,7 @@ export function registerCodexSession({ state, codeVerifier, redirectUri }) {
   pendingExchanges.set(state, {
     codeVerifier,
     redirectUri,
-    status: "pending",
+    status: "pending", tenantId: currentTenantKeySync(), // [multiuser]
     createdAt: Date.now(),
   });
   return true;
@@ -222,7 +230,7 @@ export function startCodexProxy(appPort) {
 
           // Lazy import to avoid circular deps
           const { exchangeTokens } = await import("../providers.js");
-          const { createProviderConnection } = await import("@/models");
+          const createProviderConnection = await tenantBoundCreate(session); // [multiuser]
 
           const tokenData = await exchangeTokens(
             "codex",
@@ -312,7 +320,7 @@ export function registerXaiSession({ state, codeVerifier, redirectUri }) {
   xaiPendingExchanges.set(state, {
     codeVerifier,
     redirectUri,
-    status: "pending",
+    status: "pending", tenantId: currentTenantKeySync(), // [multiuser]
     createdAt: Date.now(),
   });
   return true;
@@ -364,7 +372,7 @@ export function startXaiProxy(appPort) {
           if (!code) throw new Error("No authorization code received");
 
           const { exchangeTokens } = await import("../providers.js");
-          const { createProviderConnection } = await import("@/models");
+          const createProviderConnection = await tenantBoundCreate(session); // [multiuser]
 
           const tokenData = await exchangeTokens(
             "xai",
@@ -446,7 +454,7 @@ let traeSession = null;
 
 export function registerTraeSession({ state }) {
   if (!state) return false;
-  traeSession = { state, status: "pending", createdAt: Date.now() };
+  traeSession = { state, status: "pending", tenantId: currentTenantKeySync() /* [multiuser] */, createdAt: Date.now() };
   return true;
 }
 export function getTraeSessionStatus(state) {
@@ -497,7 +505,7 @@ export function startTraeProxy() {
       const rawCallback = `${url.pathname}?${url.searchParams.toString()}`;
       try {
         const { exchangeTokens } = await import("../providers.js");
-        const { createProviderConnection } = await import("@/models");
+        const createProviderConnection = await tenantBoundCreate(session); // [multiuser]
         const tokenData = await exchangeTokens("trae", rawCallback);
         const connection = await createProviderConnection({
           provider: "trae",
@@ -550,7 +558,7 @@ let windsurfSession = null;
 
 export function registerWindsurfSession({ state }) {
   if (!state) return false;
-  windsurfSession = { state, status: "pending", createdAt: Date.now() };
+  windsurfSession = { state, status: "pending", tenantId: currentTenantKeySync() /* [multiuser] */, createdAt: Date.now() };
   return true;
 }
 export function getWindsurfSessionStatus(state) {
@@ -599,7 +607,7 @@ export function startWindsurfProxy() {
       const rawCallback = `${url.pathname}?${url.searchParams.toString()}`;
       try {
         const { exchangeTokens } = await import("../providers.js");
-        const { createProviderConnection } = await import("@/models");
+        const createProviderConnection = await tenantBoundCreate(session); // [multiuser]
         const tokenData = await exchangeTokens("windsurf", rawCallback, null, null, session.state);
         const connection = await createProviderConnection({
           provider: "windsurf",
@@ -654,7 +662,7 @@ export function registerZedSession({ state, codeVerifier, systemId }) {
     state,
     codeVerifier,
     systemId: systemId || null,
-    status: "pending",
+    status: "pending", tenantId: currentTenantKeySync(), // [multiuser]
     createdAt: Date.now(),
   };
   return true;
@@ -723,7 +731,7 @@ export function startZedProxy(preferredPort = 0) {
       const rawCallback = url.search ? `${url.pathname}?${url.searchParams.toString()}` : url.pathname;
       try {
         const { exchangeTokens } = await import("../providers.js");
-        const { createProviderConnection } = await import("@/models");
+        const createProviderConnection = await tenantBoundCreate(session); // [multiuser]
         const tokenData = await exchangeTokens(
           "zed",
           rawCallback,
@@ -804,7 +812,7 @@ export function registerXiaomiMimoSession({ state, privateKeyDer }) {
   if (!state || !privateKeyDer) return false;
   xiaomiMimoSessions.set(state, {
     privateKeyDer,
-    status: "pending",
+    status: "pending", tenantId: currentTenantKeySync(), // [multiuser]
     createdAt: Date.now(),
   });
   return true;

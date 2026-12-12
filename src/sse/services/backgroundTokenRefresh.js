@@ -152,7 +152,8 @@ export function startBackgroundTokenRefresh({ intervalMs } = {}) {
   const period = Number.isFinite(intervalMs) && intervalMs > 0 ? intervalMs : DEFAULT_INTERVAL_MS;
 
   const safeTick = () => {
-    runBackgroundTokenRefreshTick().catch((err) => {
+    // [multiuser] refresh every user's connections, each inside its own tenant
+    import("@/multiuser/context.js").then(({ forEachTenant }) => forEachTenant(() => runBackgroundTokenRefreshTick())).catch((err) => {
       log.warn("BG_TOKEN_REFRESH", "Unhandled tick rejection (swallowed)", {
         error: err?.message ?? String(err),
       });

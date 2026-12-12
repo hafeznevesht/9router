@@ -421,7 +421,8 @@ export async function POST(request, { params }) {
         // to the connection so those models work right after OAuth.
         let passToken = null;
         try {
-          passToken = await readDesktopPassToken();
+          // [multiuser] the desktop app's token belongs to the host owner
+          passToken = (await import("@/multiuser/hostResources.js")).hostResourcesAllowed() ? await readDesktopPassToken() : null;
         } catch {
           // Desktop not installed / cookie DB locked — preview models stay unavailable.
         }

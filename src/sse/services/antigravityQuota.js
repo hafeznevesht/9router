@@ -7,13 +7,14 @@
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 import { getAntigravityUsage } from "open-sse/services/usage/google.js";
 import * as log from "../utils/logger.js";
+import { tenantScoped } from "@/multiuser/context.js"; // [multiuser]
 
 // In-memory cache: connectionId → { [modelId]: { remainingPercentage, resetAt } }
-const quotaCache = new Map();
+const quotaCache = tenantScoped("ag.quotaCache", () => new Map()); // [multiuser]
 // Track last refresh per connection to avoid hammering
-const lastRefreshAt = new Map();
+const lastRefreshAt = tenantScoped("ag.lastRefreshAt", () => new Map()); // [multiuser]
 // In-flight refresh promises — dedup concurrent 409/429 bursts
-const inflightRefresh = new Map();
+const inflightRefresh = tenantScoped("ag.inflightRefresh", () => new Map()); // [multiuser]
 
 const MIN_REFRESH_INTERVAL_MS = 30_000; // 30s between refreshes per connection
 
@@ -25,8 +26,8 @@ const MIN_REFRESH_INTERVAL_MS = 30_000; // 30s between refreshes per connection
 const STRIKE_WINDOW_MS = 60_000; // strikes older than this reset the count
 const STRIKE_THRESHOLD = 3;
 const STRIKE_BLOCK_MS = 15 * 60_000;
-const strikeCounts = new Map(); // "connectionId|model" → { count, windowStart (anchored at first strike) }
-const strikeBlocks = new Map(); // "connectionId|model" → blockedUntil ms
+const strikeCounts = tenantScoped("ag.strikeCounts", () => new Map()); // [multiuser] // "connectionId|model" → { count, windowStart (anchored at first strike) }
+const strikeBlocks = tenantScoped("ag.strikeBlocks", () => new Map()); // [multiuser] // "connectionId|model" → blockedUntil ms
 
 /**
  * Re-apply active strike blocks onto a fresh quotas snapshot so the auth

@@ -107,7 +107,8 @@ async function runHeavyStartup() {
 
   configureTunnelMonitoring(settings);
 
-  if (hasQuotaAutoPingEnabled(settings)) {
+  // [multiuser] start the scheduler if ANY user has auto-ping enabled
+  if (hasQuotaAutoPingEnabled(settings) || await (await import("@/multiuser/context.js")).someTenant(async () => hasQuotaAutoPingEnabled(await getSettings()))) {
     import("@/shared/services/quotaAutoPing")
       .then(({ startQuotaAutoPing }) => startQuotaAutoPing())
       .catch((e) => console.log("[AutoPing] scheduler start failed:", e.message));

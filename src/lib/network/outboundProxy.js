@@ -1,3 +1,4 @@
+import { currentTenantKeySync, PRIMARY_TENANT } from "@/multiuser/context.js"; // [multiuser]
 function normalizeString(value) {
   if (value === undefined || value === null) return "";
   return String(value).trim();
@@ -21,6 +22,8 @@ export function applyOutboundProxyEnv(
   { outboundProxyEnabled, outboundProxyUrl, outboundNoProxy } = {}
 ) {
   if (typeof process === "undefined" || !process.env) return;
+  // [multiuser] process-wide proxy env follows only the host owner's settings
+  if (currentTenantKeySync() !== PRIMARY_TENANT) return;
   const enabled = Boolean(outboundProxyEnabled);
   const proxyUrl = normalizeString(outboundProxyUrl);
   const noProxy = normalizeString(outboundNoProxy);

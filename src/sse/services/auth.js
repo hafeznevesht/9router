@@ -38,6 +38,9 @@ function githubMonthlyResetMs(status, errorText, provider) {
  */
 export async function getProviderCredentials(provider, excludeConnectionIds = null, model = null, options = {}) {
   const credentials = await selectProviderCredentials(provider, excludeConnectionIds, model, options);
+  // [multiuser] never hand host-bound credentials (AWS profile, local CLIs) to other tenants
+  const { isConnectionAllowedForTenant } = await import("@/multiuser/hostResources.js");
+  if (!isConnectionAllowedForTenant({ provider: resolveProviderId(provider), ...(credentials || {}) })) return null;
   const providerId = resolveProviderId(provider);
   const recoverRateLimitLocks = RATE_LIMIT_RECOVERY[providerId];
   if (!recoverRateLimitLocks) return credentials;
