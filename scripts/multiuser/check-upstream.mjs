@@ -33,7 +33,7 @@ const HOOKS = {
   "src/lib/oauth/utils/server.js": 3,
   "src/app/api/settings/route.js": 1,
   "src/app/api/oauth/[provider]/[action]/route.js": 1,
-  "src/shared/components/Sidebar.js": 4,
+  "src/shared/components/Sidebar.js": 6,
   "src/shared/services/initializeApp.js": 1,
   "src/shared/services/quotaAutoPing.js": 2,
   "src/sse/handlers/chat.js": 2,
@@ -126,7 +126,7 @@ if (problems.length) { console.log("\n✗ Problems"); problems.forEach((p) => co
 else console.log("\n✓ all hook points present");
 if (!update) {
   section("New API routes", review.routes.map(label), "touches the host? add to ADMIN_ONLY_PREFIXES in src/multiuser/policy.js");
-  section("New dashboard pages", review.pages.map(label), "admin-only? add to policy.js and ui/useMultiUser.js");
+  section("New dashboard pages", review.pages.map(label), "admin-only by default; add to USER_PAGES in policy.js if regular users need it");
   section("New module-level state", review.state, "holds per-user data? wrap with tenantScoped()");
   section("New host access", review.host, "reads host secrets / spawns processes? restrict to admins or the primary tenant");
   const pending = review.routes.length + review.pages.length + review.state.length + review.host.length;

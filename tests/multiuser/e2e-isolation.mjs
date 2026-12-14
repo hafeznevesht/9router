@@ -187,19 +187,21 @@ async function main() {
   const sb = (await bob.req("GET", "/api/settings")).data;
   check(sa.stickyRoundRobinLimit === 7 && sb.stickyRoundRobinLimit === 3, "alice and bob keep different settings", { a: sa.stickyRoundRobinLimit, b: sb.stickyRoundRobinLimit });
 
-  console.log("9. Database export contains only own data");
-  r = await bob.req("GET", "/api/settings/database", { headers: { "x-9r-password": "wrong-password" } });
-  check(r.status === 401, "export needs bob's own password", r.status);
+  console.log("9. Database export/import: admin-only, and contains only own data");
   r = await bob.req("GET", "/api/settings/database", { headers: { "x-9r-password": "Bob-pass-123" } });
-  check(r.status === 200 && !flat(r.data).includes(A.connId) && !flat(r.data).includes("sk-alice") && flat(r.data).includes(B.connId), "bob export has bob's data and nothing of alice", r.status);
+  check(r.status === 403, "regular users cannot export the database", r.status);
+  r = await admin.req("GET", "/api/settings/database", { headers: { "x-9r-password": "wrong-password" } });
+  check(r.status === 401, "export needs the admin's own password", r.status);
+  r = await admin.req("GET", "/api/settings/database", { headers: { "x-9r-password": "Admin-pass-123" } });
+  check(r.status === 200 && !flat(r.data).includes(A.connId) && !flat(r.data).includes("sk-alice") && flat(r.data).includes(ADM.connId), "admin export has admin's data and nothing of alice", r.status);
 
-  r = await bob.req("POST", "/api/settings/database", { body: { password: "Bob-pass-123", providerConnections: [], apiKeys: [{ id: "x1", key: A.key, name: "stolen-copy" }] } });
+  r = await admin.req("POST", "/api/settings/database", { body: { password: "Admin-pass-123", providerConnections: [], apiKeys: [{ id: "x1", key: A.key, name: "stolen-copy" }] } });
   r = await anon.req("GET", "/v1/models", { headers: { authorization: `Bearer ${A.key}` } });
   check(r.status === 401, "a key planted in two tenants via DB import is refused (never guessed)", r.status);
-  r = await bob.req("POST", "/api/settings/database", { body: { password: "Bob-pass-123", ...(await bob.req("GET", "/api/settings/database", { headers: { "x-9r-password": "Bob-pass-123" } })).data, apiKeys: [] } });
-  // restore bob's own key after the experiment
-  r = await bob.req("POST", "/api/keys", { body: { name: "bob-key-2" } });
-  B.key = r.data.key; B.keyId = r.data.id;
+  r = await admin.req("POST", "/api/settings/database", { body: { password: "Admin-pass-123", ...(await admin.req("GET", "/api/settings/database", { headers: { "x-9r-password": "Admin-pass-123" } })).data, apiKeys: [] } });
+  // restore the admin's own key after the experiment
+  r = await admin.req("POST", "/api/keys", { body: { name: "admin-key-2" } });
+  ADM.key = r.data.key; ADM.keyId = r.data.id;
   await new Promise((res) => setTimeout(res, 31000)); // let the 30 s key→owner cache expire
 
   console.log("10. API keys only reach their owner's providers");
@@ -229,6 +231,12 @@ async function main() {
     r = await bob.req(p === "/api/version/update" ? "POST" : "GET", p);
     check(r.status === 403, `bob → ${p} is 403`, r.status);
   }
+  r = await bob.req("GET", "/api/settings/database");
+  check(r.status === 403, "bob cannot export/import the database", r.status);
+  r = await bob.req("POST", "/api/proxy-pools", { body: { name: "x", proxyUrl: "http://127.0.0.1:1" } });
+  check(r.status === 403, "bob cannot create proxy pools", r.status);
+  r = await bob.req("GET", "/api/proxy-pools");
+  check(r.status === 200, "bob can still list proxy pools (provider pages read them)", r.status);
   r = await bob.req("POST", `/api/mu/admin/users/${aliceId}/action`, { body: { action: "reset-2fa" } });
   check(r.status === 403, "bob cannot reset alice's 2FA", r.status);
   r = await bob.req("PATCH", `/api/mu/admin/users/${bobId}`, { body: { role: "admin" } });

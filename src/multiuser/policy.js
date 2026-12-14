@@ -78,6 +78,29 @@ export const PUBLIC_API = [
 
 export const LOGIN_PAGE = "/mu/login";
 
+// Dashboard pages a regular user may open; every other /dashboard page is admin-only.
+// Allow-list, so pages upstream adds later stay hidden from users by default.
+export const USER_PAGES = [
+  "/dashboard/endpoint",
+  "/dashboard/providers",
+  "/dashboard/combos",
+  "/dashboard/usage",
+  "/dashboard/quota",
+  "/dashboard/mu/account",
+];
+export function isUserPage(pathname) {
+  return normalizePath(pathname) === "/dashboard" || matches(pathname, USER_PAGES);
+}
+
+// APIs that only back admin-only pages (DB export/import, media providers,
+// proxy-pool management). Listing proxy pools stays open: provider pages read it.
+const ADMIN_FEATURE_API = ["/api/settings/database", "/api/media-providers"];
+export function isAdminFeatureApi(pathname, method = "GET") {
+  if (matches(pathname, ADMIN_FEATURE_API)) return true;
+  const m = String(method).toUpperCase();
+  return matches(pathname, ["/api/proxy-pools"]) && m !== "GET" && m !== "HEAD";
+}
+
 export function isLlmPath(pathname) { return matches(pathname, LLM_PREFIXES); }
 // Any ".../auto-import" route reads tokens of apps installed on the host.
 const HOST_IMPORT_RE = /^\/api\/oauth\/[^/]+\/auto-import(\/|$)/;

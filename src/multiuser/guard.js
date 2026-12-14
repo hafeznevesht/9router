@@ -8,7 +8,7 @@ import { getStore, getRequestIdentity } from "./context.js";
 import { onRequestFinished } from "./audit.js";
 import {
   LOGIN_PAGE, isLlmPath, isAdminOnlyPath, isDisabledUpstreamAuth,
-  isPublicApiPath, isProtectedPage, normalizePath,
+  isPublicApiPath, isProtectedPage, normalizePath, isUserPage, isAdminFeatureApi,
 } from "./policy.js";
 
 // Let custom-server.js report finished responses to the activity log.
@@ -79,7 +79,9 @@ export async function multiUserGuard(request) {
     if (path === "/api/mu/auth" || path.startsWith("/api/mu/auth/")) return NextResponse.next();
     if (isPublicApiPath(path)) return null;
     if (anonymous) return json(401, "Unauthorized");
-    if (isAdminOnlyPath(path) && identity.role !== "admin") return json(403, "Admin only");
+    if (identity.role !== "admin" && (isAdminOnlyPath(path) || isAdminFeatureApi(path, request.method))) {
+      return json(403, "Admin only");
+    }
     return null;
   }
 
@@ -89,7 +91,7 @@ export async function multiUserGuard(request) {
       url.searchParams.set("next", pathname);
       return NextResponse.redirect(url);
     }
-    if (isAdminOnlyPath(path) && identity.role !== "admin") {
+    if (identity.role !== "admin" && (isAdminOnlyPath(path) || !isUserPage(path))) {
       return NextResponse.redirect(new URL("/dashboard", request.url));
     }
   }

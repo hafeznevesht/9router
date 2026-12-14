@@ -13,7 +13,7 @@ import useSettingsStore from "@/store/settingsStore";
 import Button from "./Button";
 import { ConfirmModal } from "./Modal";
 import MultiUserNav from "@/multiuser/ui/MultiUserNav"; // [multiuser]
-import { useMultiUserNavFilter, fetchMe } from "@/multiuser/ui/useMultiUser"; // [multiuser]
+import { useMultiUserNavFilter, useIsAdmin, fetchMe } from "@/multiuser/ui/useMultiUser"; // [multiuser]
 
 // const VISIBLE_MEDIA_KINDS = ["embedding", "image", "imageToText", "tts", "stt", "webSearch", "webFetch", "video", "music"];
 const VISIBLE_MEDIA_KINDS = ["embedding", "image", "video", "tts", "stt", "systemone"];
@@ -45,6 +45,7 @@ const systemItems = [
 export default function Sidebar({ onClose }) {
   const pathname = usePathname();
   const muVisible = useMultiUserNavFilter(); // [multiuser] hide admin-only pages from users
+  const muIsAdmin = useIsAdmin(); // [multiuser] System section is admin-only
   const [mediaOpen, setMediaOpen] = useState(false);
   const [isDisconnected, setIsDisconnected] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
@@ -192,6 +193,7 @@ export default function Sidebar({ onClose }) {
           ))}
 
           {/* System section */}
+          {muIsAdmin && ( // [multiuser]
           <div className="pt-4 mt-2 space-y-0.5">
             <p className="px-3 text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1.5">
               System
@@ -367,6 +369,7 @@ export default function Sidebar({ onClose }) {
               <span className="text-[13px] font-medium">Settings</span>
             </Link>
           </div>
+          )}
         </nav>
 
       </aside>

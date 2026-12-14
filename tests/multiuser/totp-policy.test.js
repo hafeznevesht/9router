@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import { base32Encode, base32Decode, hotp, totp, verifyTotp, otpauthUrl, currentStep } from "@/multiuser/totp.js";
 import {
   isAdminOnlyPath, isPublicApiPath, isLlmPath, isSystemTenantPath, isDisabledUpstreamAuth, normalizePath, shouldAudit,
+  isUserPage, isAdminFeatureApi,
 } from "@/multiuser/policy.js";
 
 // RFC 6238 Appendix B secret (ASCII "12345678901234567890"), SHA-1.
@@ -74,6 +75,24 @@ describe("route policy", () => {
   it("host-level admin routes act on the primary tenant, account admin pages do not", () => {
     expect(isSystemTenantPath("/api/tunnel/enable")).toBe(true);
     expect(isSystemTenantPath("/api/mu/admin/users")).toBe(false);
+  });
+
+  it("regular users only get the allow-listed dashboard pages and APIs", () => {
+    for (const p of ["/dashboard", "/dashboard/endpoint", "/dashboard/providers/openai", "/dashboard/combos", "/dashboard/usage",
+      "/dashboard/quota", "/dashboard/mu/account", "/DASHBOARD/Usage/"]) {
+      expect(isUserPage(p), p).toBe(true);
+    }
+    for (const p of ["/dashboard/token-saver", "/dashboard/profile", "/dashboard/media-providers/tts", "/dashboard/proxy-pools",
+      "/dashboard/skills", "/dashboard/settings/pricing", "/dashboard/mu/users", "/dashboard/some-new-page", "/dashboard/usagex"]) {
+      expect(isUserPage(p), p).toBe(false);
+    }
+    expect(isAdminFeatureApi("/api/settings/database", "GET")).toBe(true);
+    expect(isAdminFeatureApi("/api/media-providers/tts/elevenlabs/voices", "GET")).toBe(true);
+    expect(isAdminFeatureApi("/api/proxy-pools", "POST")).toBe(true);
+    expect(isAdminFeatureApi("/api/proxy-pools/x/vercel-deploy", "post")).toBe(true);
+    expect(isAdminFeatureApi("/api/proxy-pools", "GET")).toBe(false);
+    expect(isAdminFeatureApi("/api/settings", "PATCH")).toBe(false);
+    expect(isAdminFeatureApi("/api/providers", "POST")).toBe(false);
   });
 
   it("public API allow-list is narrow", () => {

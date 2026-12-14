@@ -1,6 +1,7 @@
 "use client";
 // Current signed-in user for dashboard UI (cached for the page lifetime).
 import { useEffect, useState } from "react";
+import { isUserPage } from "../policy.js";
 
 let cache = null;
 let inflight = null;
@@ -22,17 +23,19 @@ export function useMe() {
   return me;
 }
 
-// Sidebar entries that only admins can open (mirrors ADMIN_ONLY_PREFIXES in policy.js).
-const ADMIN_PAGES = ["/dashboard/cli-tools", "/dashboard/console-log", "/dashboard/mitm", "/dashboard/pxpipe", "/dashboard/translator"];
-
-/** Returns a filter for sidebar items: hides admin-only pages from regular users. */
+/** Returns a filter for sidebar items: regular users only see the pages in USER_PAGES. */
 export function useMultiUserNavFilter() {
   const me = useMe();
   return (item) => {
     if (!item?.href) return true;
     if (me?.role === "admin") return true;
-    return !ADMIN_PAGES.some((p) => item.href === p || item.href.startsWith(`${p}/`));
+    return isUserPage(item.href);
   };
+}
+
+/** true once the signed-in user is known to be an admin. */
+export function useIsAdmin() {
+  return useMe()?.role === "admin";
 }
 
 export async function api(method, url, body) {
