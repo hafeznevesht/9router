@@ -13,7 +13,7 @@ import useSettingsStore from "@/store/settingsStore";
 import Button from "./Button";
 import { ConfirmModal } from "./Modal";
 import MultiUserNav from "@/multiuser/ui/MultiUserNav"; // [multiuser]
-import { useMultiUserNavFilter } from "@/multiuser/ui/useMultiUser"; // [multiuser]
+import { useMultiUserNavFilter, fetchMe } from "@/multiuser/ui/useMultiUser"; // [multiuser]
 
 // const VISIBLE_MEDIA_KINDS = ["embedding", "image", "imageToText", "tts", "stt", "webSearch", "webFetch", "video", "music"];
 const VISIBLE_MEDIA_KINDS = ["embedding", "image", "video", "tts", "stt", "systemone"];
@@ -65,7 +65,8 @@ export default function Sidebar({ onClose }) {
   // Lazy check for new npm version in background after initial render
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetch("/api/version")
+      fetchMe().then((me) => me?.role === "admin" && fetch("/api/version")) // [multiuser] admins only
+        .then((res) => res ? res : Promise.reject())
         .then(res => res.json())
         .then(data => { if (data.hasUpdate) setUpdateInfo(data); })
         .catch(() => {});

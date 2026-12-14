@@ -29,8 +29,7 @@ export const ADMIN_ONLY_PREFIXES = [
   "/api/mcp",
   "/api/pxpipe",
   "/api/shutdown",
-  "/api/version/shutdown",
-  "/api/version/update",
+  "/api/version", // update check + /update + /shutdown: only admins see/act on new versions
   "/api/tunnel",
   "/api/translator",
   "/api/models/catalog-sync",
@@ -73,7 +72,6 @@ export const PUBLIC_API = [
   "/api/locale",
   "/api/auth/logout",
   "/api/auth/status",
-  "/api/version",
   "/api/settings/require-login",
   "/api/mu/auth",
 ];

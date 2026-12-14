@@ -225,7 +225,7 @@ async function main() {
   check((r.data.items || []).some((e) => e.action === "auth.login_failed" || e.action === "auth.totp_failed"), "failed 2FA/login attempts are recorded");
 
   console.log("12. Roles: users cannot reach admin or host-level features");
-  for (const p of ["/api/mu/admin/users", "/api/tunnel/status", "/api/cli-tools/all-statuses", "/api/translator/console-logs", "/api/version/update", "/api/pxpipe/status", "/api/headroom/status"]) {
+  for (const p of ["/api/mu/admin/users", "/api/tunnel/status", "/api/cli-tools/all-statuses", "/api/translator/console-logs", "/api/version/update", "/api/version", "/api/pxpipe/status", "/api/headroom/status"]) {
     r = await bob.req(p === "/api/version/update" ? "POST" : "GET", p);
     check(r.status === 403, `bob → ${p} is 403`, r.status);
   }

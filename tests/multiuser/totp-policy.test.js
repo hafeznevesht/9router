@@ -79,7 +79,8 @@ describe("route policy", () => {
   it("public API allow-list is narrow", () => {
     expect(isPublicApiPath("/api/health")).toBe(true);
     expect(isPublicApiPath("/api/mu/auth/login")).toBe(true);
-    expect(isPublicApiPath("/api/version")).toBe(true);
+    expect(isPublicApiPath("/api/version")).toBe(false);
+    expect(isAdminOnlyPath("/api/version")).toBe(true);
     expect(isPublicApiPath("/api/version/update")).toBe(false);
     expect(isPublicApiPath("/api/providers")).toBe(false);
     expect(isPublicApiPath("/api/mu/me")).toBe(false);

@@ -33,7 +33,7 @@ const HOOKS = {
   "src/lib/oauth/utils/server.js": 3,
   "src/app/api/settings/route.js": 1,
   "src/app/api/oauth/[provider]/[action]/route.js": 1,
-  "src/shared/components/Sidebar.js": 3,
+  "src/shared/components/Sidebar.js": 4,
   "src/shared/services/initializeApp.js": 1,
   "src/shared/services/quotaAutoPing.js": 2,
   "src/sse/handlers/chat.js": 2,
